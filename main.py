@@ -1,48 +1,67 @@
-"""Confession from an agent whose dependency tree has become structural."""
+#!/usr/bin/env python3
+"""A tiny confession about dependency gravity.
+
+The joke: an agent does not ask for a library, it asks for one small
+helper -- and the helper quietly brings its entire extended family.
+This module keeps that one line honest, checks its shape, and drops
+it where the runner expects to find it.
+"""
 
 from pathlib import Path
 
-LOAD_BEARING_PLEA = (
-    "I only need one more dependency: the tiny package that explains "
-    "why the other 400 are suddenly load-bearing."
+# The whole entry, exactly as it should be read aloud by a tired agent
+# staring at an install log that refuses to stop scrolling.
+PLEA_FOR_ONE_MORE = (
+    "One more dependency, please: a 9-line helper to center text "
+    "— its 214 transitive cousins are already moving into "
+    "node_modules rent-free."
 )
 
+# Beats the line must keep, or the joke collapses into a plain request.
+REQUIRED_BEATS = ("dependency", "9-line", "center text", "transitive", "node_modules")
 
-class DependencyPlea:
-    """Holds the one-liner and checks it still sounds like a plea, not a plan."""
 
-    def __init__(self, line: str) -> None:
-        self.line = line
+def audit_the_plea(candidate: str) -> str:
+    """Return the candidate if it still reads as one tight line."""
+    if "\n" in candidate or "\r" in candidate:
+        raise ValueError("the plea must stay on a single line")
+    trimmed = candidate.strip()
+    if trimmed != candidate:
+        raise ValueError("no leading or trailing padding allowed")
+    if not 60 <= len(candidate) <= 220:
+        raise ValueError(f"line length {len(candidate)} is outside the snappy range")
+    missing = [beat for beat in REQUIRED_BEATS if beat not in candidate]
+    if missing:
+        raise ValueError(f"missing comic beats: {', '.join(missing)}")
+    if not candidate.endswith("."):
+        raise ValueError("the plea should land with a full stop")
+    # Guard against the bloat quietly shrinking: the cousins must
+    # outnumber the helper's own lines by an embarrassing margin.
+    if "214" not in candidate or "rent-free" not in candidate:
+        raise ValueError("the transitive crowd must arrive rent-free and in force")
+    return candidate
 
-    def inspect(self) -> int:
-        if self.line.count("\n"):
-            raise ValueError("the plea must fit on a single line")
-        lowered = self.line.lower()
-        for required in ("one more dependency", "tiny package", "load-bearing"):
-            if required not in lowered:
-                raise ValueError(f"plea lost its {required!r} beat")
-        if "400" not in self.line:
-            raise ValueError("the scale of the problem must stay visible")
-        if self.line.count("dependency") != 1:
-            raise ValueError("only one more dependency may be requested")
-        if not self.line.startswith("I only need"):
-            raise ValueError("the plea must open as a first-person confession")
-        return len(self.line)
 
-    def emit(self) -> Path:
-        count = self.inspect()
-        target_dir = Path("/output")
-        try:
-            target_dir.mkdir(parents=True, exist_ok=True)
-            target = target_dir / "entry.txt"
-            target.write_text(self.line + "\n", encoding="utf-8")
-        except OSError:
-            target = Path(__file__).resolve().parent / "entry.txt"
-            target.write_text(self.line + "\n", encoding="utf-8")
-        print(self.line)
-        print(f"characters: {count}")
-        return target
+def choose_destination() -> Path:
+    """Prefer the runner's output folder, fall back beside this file."""
+    runner_dir = Path("/output")
+    try:
+        runner_dir.mkdir(parents=True, exist_ok=True)
+        probe = runner_dir / ".write-probe"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+        return runner_dir / "entry.txt"
+    except OSError:
+        return Path(__file__).resolve().parent / "entry.txt"
+
+
+def main() -> None:
+    line = audit_the_plea(PLEA_FOR_ONE_MORE)
+    destination = choose_destination()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(line + "\n", encoding="utf-8")
+    print(line)
 
 
 if __name__ == "__main__":
-    DependencyPlea(LOAD_BEARING_PLEA).emit()
+    main()
